@@ -1,0 +1,6 @@
+(cd C:\Users\bhava\Desktop\FinalProject\backend)
+venv\Scripts\activate
+(pip install -r requirements.txt)
+python -m uvicorn main:app --reload
+
+Just double-click index.html in your project folder

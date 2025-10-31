@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Smart Resume Analyzer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f5f7fa;
+            margin: 0;
+            padding: 0;
+        }
+        header {
+            background-color: #2c3e50;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        h1 { margin: 0; font-size: 28px; }
+        .tabs { display: flex; justify-content: center; margin-top: 20px; }
+        .tab { padding: 10px 20px; margin: 0 5px; cursor: pointer; background-color: #ecf0f1; border-radius: 5px 5px 0 0; }
+        .tab.active { background-color: #fff; border-bottom: 2px solid #2c3e50; font-weight: bold; }
+        .tab-content {
+            background-color: #fff; max-width: 800px; margin: 0 auto;
+            padding: 20px; border-radius: 0 5px 5px 5px; box-shadow: 0 0 5px rgba(0,0,0,0.1);
+        }
+        input, textarea, select, button {
+            display: block; width: 100%; margin: 10px 0; padding: 8px;
+            font-size: 16px; border-radius: 4px; border: 1px solid #ccc;
+        }
+        button { background-color: #2c3e50; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #34495e; }
+        .result { margin-top: 20px; padding: 15px; background-color: #ecf0f1; border-radius: 5px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        table, th, td { border: 1px solid #bdc3c7; }
+        th, td { padding: 8px; text-align: left; }
+        th { background-color: #2c3e50; color: white; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Smart Resume Analyzer</h1>
+</header>
+
+<div class="tabs">
+    <div class="tab active" id="candidateTab" onclick="showTab('candidate')">Candidate Mode</div>
+    <div class="tab" id="recruiterTab" onclick="showTab('recruiter')">Recruiter Mode</div>
+</div>
+
+<div class="tab-content" id="candidate">
+    <h2>Candidate Mode</h2>
+    <form id="candidateForm">
+        <label>Upload Resume:</label>
+        <input type="file" id="candidateResume" accept=".pdf,.docx,.txt" required>
+        <label>Job Description:</label>
+        <textarea id="candidateJD" rows="5" placeholder="Paste job description here..." required></textarea>
+        <label>Optional: Your Experience (years)</label>
+        <input type="number" id="candidateExp" placeholder="e.g., 2">
+        <button type="submit">Analyze Resume</button>
+    </form>
+    <div id="candidateResult" class="result" style="display:none;"></div>
+</div>
+
+<div class="tab-content" id="recruiter" style="display:none;">
+    <h2>Recruiter Mode</h2>
+    <form id="recruiterForm" enctype="multipart/form-data">
+        <label>Upload Resumes (Multiple):</label>
+        <input type="file" id="recruiterResumes" name="resumes" accept=".pdf,.docx,.txt" multiple required>
+        <label>Job Description:</label>
+        <textarea id="recruiterJD" rows="5" placeholder="Paste job description here..." required></textarea>
+        <label>Filters:</label>
+        <input type="number" id="minFit" placeholder="Minimum Fit Score (0-100)">
+        <input type="number" id="minExp" placeholder="Minimum Experience (years)">
+        <input type="text" id="requiredSkills" placeholder="Required Skills (comma separated)">
+        <button type="submit">Analyze Candidates</button>
+    </form>
+    <div id="recruiterResult" class="result" style="display:none;"></div>
+</div>
+
+<script>
+function showTab(tabName) {
+    document.getElementById('candidate').style.display = (tabName === 'candidate') ? 'block' : 'none';
+    document.getElementById('recruiter').style.display = (tabName === 'recruiter') ? 'block' : 'none';
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(tabName + 'Tab').classList.add('active');
+}
+
+document.getElementById('candidateForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const resumeFile = document.getElementById('candidateResume').files[0];
+    const jd = document.getElementById('candidateJD').value;
+    const exp = document.getElementById('candidateExp').value;
+
+    const formData = new FormData();
+    formData.append('resume', resumeFile);
+    formData.append('job_description', jd);
+    if (exp) formData.append('candidate_experience', exp);
+
+    const response = await fetch('http://127.0.0.1:8000/candidate_mode/', { method: 'POST', body: formData });
+    const data = await response.json();
+    displayCandidateResult(data);
+});
+
+function displayCandidateResult(data) {
+    const container = document.getElementById('candidateResult');
+    container.style.display = 'block';
+    container.innerHTML = `
+        <h3>Results:</h3>
+        <p><strong>Fit Score:</strong> ${data.fit_score}%</p>
+        <p><strong>Skills Score:</strong> ${data.skills_score}%</p>
+        <p><strong>Experience Score:</strong> ${data.experience_score}%</p>
+        <p><strong>Experience:</strong> ${data.experience} years</p>
+        <p><strong>Matching Skills:</strong> ${data.matching_skills.join(', ') || 'None'}</p>
+        <p><strong>Missing Skills:</strong> ${data.missing_skills.join(', ') || 'None'}</p>
+        <h4>Tailoring Suggestions:</h4>
+        <ul>${data.tailoring_suggestions.map(s => `<li>${s}</li>`).join('')}</ul>
+    `;
+}
+
+document.getElementById('recruiterForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const resumes = document.getElementById('recruiterResumes').files;
+    const jd = document.getElementById('recruiterJD').value;
+    const minFit = document.getElementById('minFit').value || 0;
+    const minExp = document.getElementById('minExp').value || 0;
+    const requiredSkills = document.getElementById('requiredSkills').value;
+
+    const formData = new FormData();
+    for (let i = 0; i < resumes.length; i++) {
+        formData.append('resumes', resumes[i]);
+    }
+    formData.append('job_description', jd);
+    formData.append('min_fit_score', minFit);
+    formData.append('min_experience', minExp);
+    formData.append('required_skills', requiredSkills);
+
+    const response = await fetch('http://127.0.0.1:8000/recruiter_mode/', { method: 'POST', body: formData });
+    const data = await response.json();
+    displayRecruiterResult(data);
+});
+
+function displayRecruiterResult(data) {
+    const container = document.getElementById('recruiterResult');
+    container.style.display = 'block';
+    if (data.results.length === 0) {
+        container.innerHTML = '<p>No candidates match the filters.</p>';
+        return;
+    }
+    let table = `<table>
+        <tr>
+            <th>Filename</th>
+            <th>Fit Score</th>
+            <th>Skills Score</th>
+            <th>Experience Score</th>
+            <th>Experience (years)</th>
+            <th>Matching Skills</th>
+            <th>Missing Skills</th>
+        </tr>`;
+    data.results.forEach(r => {
+        table += `<tr>
+            <td>${r.filename}</td>
+            <td>${r.fit_score}</td>
+            <td>${r.skills_score}</td>
+            <td>${r.experience_score}</td>
+            <td>${r.experience}</td>
+            <td>${r.matching_skills.join(', ')}</td>
+            <td>${r.missing_skills.join(', ')}</td>
+        </tr>`;
+    });
+    table += '</table>';
+    container.innerHTML = table;
+}
+</script>
+
+</body>
+</html>
